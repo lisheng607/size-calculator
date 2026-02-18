@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>身材尺码计算器</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    /* ===== CSS变量：整个网站的颜色和字体 ===== */
+    :root {
+      --bg:       #0e0e10;
+      --surface:  #1a1a1f;
+      --border:   #2e2e38;
+      --accent:   #c8f04c;
+      --accent2:  #5c6bc0;
+      --text:     #e8e8ec;
+      --muted:    #6b6b7a;
+      --error:    #ff6b6b;
+      --success:  #4caf82;
+      --radius:   12px;
+      --font-display: 'Noto Serif SC', serif;
+      --font-mono:    'DM Mono', monospace;
+    }
+
+    /* ===== 基础重置 ===== */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+
+    /* ===== 背景装饰网格 ===== */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(200,240,76,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(200,240,76,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ===== 整体布局 ===== */
+    .wrapper {
+      width: 100%;
+      max-width: 860px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ===== 顶部标题区 ===== */
+    header {
+      text-align: center;
+      margin-bottom: 48px;
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      padding: 4px 12px;
+      border-radius: 20px;
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--text);
+      margin-bottom: 12px;
+    }
+
+    header h1 span {
+      color: var(--accent);
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 14px;
+      letter-spacing: 0.5px;
+    }
+
+    /* ===== 主体两栏布局 ===== */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 640px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ===== 卡片基础样式 ===== */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+    }
+
+    .card-title {
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title::before {
+      content: '';
+      display: inline-block;
+      width: 20px;
+      height: 1px;
+      background: var(--accent);
+    }
+
+    /* ===== 表单元素 ===== */
+    .field {
+      margin-bottom: 18px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      letter-spacing: 0.5px;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    /* 输入框基础样式 */
+    input[type="number"],
+    select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 16px;
+      padding: 12px 14px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      appearance: none;
+    }
+
+    input[type="number"]:focus,
+    select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(200,240,76,0.1);
+    }
+
+    /* 数字输入框的单位标签 */
+    .input-wrap {
+      position: relative;
+    }
+
+    .input-wrap .unit {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 12px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    /* 下拉菜单 */
+    .select-wrap {
+      position: relative;
+    }
+
+    .select-wrap::after {
+      content: '▾';
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--accent);
+      pointer-events: none;
+    }
+
+    /* ===== 性别按钮 ===== */
+    .gender-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .gender-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      padding: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+
+    .gender-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .gender-btn.active {
+      background: rgba(200,240,76,0.1);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* ===== 提交按钮 ===== */
+    .btn-submit {
+      width: 100%;
+      background: var(--accent);
+      border: none;
+      border-radius: 8px;
+      color: #0e0e10;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 1px;
+      padding: 14px;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: all 0.2s;
+    }
+
+    .btn-submit:hover {
+      background: #d4f560;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(200,240,76,0.25);
+    }
+
+    .btn-submit:active {
+      transform: translateY(0);
+    }
+
+    /* ===== 错误提示 ===== */
+    .error-msg {
+      display: none;
+      color: var(--error);
+      font-size: 12px;
+      margin-top: 4px;
+    }
+
+    .error-msg.show {
+      display: block;
+    }
+
+    /* ===== 右侧结果区域 ===== */
+    .result-card {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* 初始空状态 */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 40px 20px;
+      gap: 12px;
+    }
+
+    .empty-icon {
+      font-size: 48px;
+      opacity: 0.3;
+    }
+
+    .empty-state p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    /* 结果内容（初始隐藏） */
+    .result-content {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+      animation: fadeIn 0.4s ease;
+    }
+
+    .result-content.show {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 尺码大显示区 */
+    .size-display {
+      background: linear-gradient(135deg, rgba(200,240,76,0.08), rgba(92,107,192,0.08));
+      border: 1px solid rgba(200,240,76,0.2);
+      border-radius: 10px;
+      padding: 20px;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+    }
+
+    .size-item {
+      text-align: center;
+    }
+
+    .size-label {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+
+    .size-value {
+      font-family: var(--font-display);
+      font-size: 2.4rem;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1;
+    }
+
+    .size-divider {
+      width: 1px;
+      height: 50px;
+      background: var(--border);
+    }
+
+    /* 身材信息列表 */
+    .info-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background: var(--bg);
+      border-radius: 6px;
+      font-size: 13px;
+    }
+
+    .info-row .key {
+      color: var(--muted);
+    }
+
+    .info-row .val {
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    /* BMI 指示条 */
+    .bmi-section {
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 14px;
+    }
+
+    .bmi-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 12px;
+    }
+
+    .bmi-label { color: var(--muted); }
+
+    .bmi-value {
+      font-weight: 500;
+    }
+
+    .bmi-bar-track {
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+
+    .bmi-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.6s cubic-bezier(0.34,1.56,0.64,1);
+    }
+
+    .bmi-range {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* 建议文字区 */
+    .suggestion {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.7;
+      padding: 12px;
+      border-left: 2px solid var(--accent);
+      background: rgba(200,240,76,0.03);
+      border-radius: 0 6px 6px 0;
+    }
+
+    /* 保存成功提示 */
+    .save-toast {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      background: rgba(76,175,130,0.1);
+      border: 1px solid rgba(76,175,130,0.3);
+      border-radius: 6px;
+      padding: 10px 14px;
+      font-size: 12px;
+      color: var(--success);
+    }
+
+    .save-toast.show {
+      display: flex;
+      animation: fadeIn 0.3s ease;
+    }
+
+    /* ===== 历史记录区 ===== */
+    .history-section {
+      margin-top: 20px;
+    }
+
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .history-title {
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .history-title::before {
+      content: '';
+      display: inline-block;
+      width: 20px;
+      height: 1px;
+      background: var(--accent);
+    }
+
+    .clear-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .clear-btn:hover {
+      border-color: var(--error);
+      color: var(--error);
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .history-left {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .history-name {
+      color: var(--text);
+    }
+
+    .history-detail {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .history-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .history-size {
+      color: var(--accent);
+      font-size: 16px;
+      font-weight: 500;
+    }
+
+    .history-time {
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .no-history {
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+      padding: 20px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="wrapper">
+
+  <!-- ===== 标题区 ===== -->
+  <header>
+    <div class="tag">BODY SIZE CALCULATOR</div>
+    <h1>智能身材<span>尺码</span>计算器</h1>
+    <p>输入您的身材数据，获取精准的服装尺码推荐</p>
+  </header>
+
+  <!-- ===== 主体两栏 ===== -->
+  <div class="main-grid">
+
+    <!-- 左侧：输入表单 -->
+    <div class="card">
+      <div class="card-title">输入身材信息</div>
+
+      <form id="sizeForm">
+
+        <!-- 性别选择 -->
+        <div class="field">
+          <label>性别</label>
+          <div class="gender-group">
+            <button type="button" class="gender-btn active" data-gender="female">♀ 女</button>
+            <button type="button" class="gender-btn" data-gender="male">♂ 男</button>
+          </div>
+          <input type="hidden" id="gender" value="female">
+        </div>
+
+        <!-- 身高 / 体重 -->
+        <div class="field">
+          <div class="field-row">
+            <div>
+              <label>身高</label>
+              <div class="input-wrap">
+                <input type="number" id="height" placeholder="165" min="140" max="220">
+                <span class="unit">cm</span>
+              </div>
+            </div>
+            <div>
+              <label>体重</label>
+              <div class="input-wrap">
+                <input type="number" id="weight" placeholder="55" min="30" max="200">
+                <span class="unit">kg</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 胸围 -->
+        <div class="field">
+          <label>胸围</label>
+          <div class="input-wrap">
+            <input type="number" id="bust" placeholder="85" min="60" max="150">
+            <span class="unit">cm</span>
+          </div>
+        </div>
+
+        <!-- 腰围 / 臀围 -->
+        <div class="field">
+          <div class="field-row">
+            <div>
+              <label>腰围</label>
+              <div class="input-wrap">
+                <input type="number" id="waist" placeholder="65" min="40" max="150">
+                <span class="unit">cm</span>
+              </div>
+            </div>
+            <div>
+              <label>臀围</label>
+              <div class="input-wrap">
+                <input type="number" id="hips" placeholder="90" min="60" max="160">
+                <span class="unit">cm</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 错误提示 -->
+        <div class="error-msg" id="errorMsg">⚠ 请填写所有身材数据</div>
+
+        <!-- 提交按钮 -->
+        <button type="submit" class="btn-submit">
+          计算推荐尺码 →
+        </button>
+
+      </form>
+    </div>
+
+    <!-- 右侧：结果展示 -->
+    <div class="card result-card">
+      <div class="card-title">推荐结果</div>
+
+      <!-- 空状态 -->
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">📐</div>
+        <p>请在左侧填写<br>您的身材数据<br>即可获得尺码推荐</p>
+      </div>
+
+      <!-- 结果内容 -->
+      <div class="result-content" id="resultContent">
+
+        <!-- 尺码大显示 -->
+        <div class="size-display">
+          <div class="size-item">
+            <div class="size-label">上装</div>
+            <div class="size-value" id="topSize">—</div>
+          </div>
+          <div class="size-divider"></div>
+          <div class="size-item">
+            <div class="size-label">下装</div>
+            <div class="size-value" id="bottomSize">—</div>
+          </div>
+        </div>
+
+        <!-- 身材数据 -->
+        <div class="info-list" id="infoList"></div>
+
+        <!-- BMI 指示器 -->
+        <div class="bmi-section">
+          <div class="bmi-header">
+            <span class="bmi-label">BMI 指数</span>
+            <span class="bmi-value" id="bmiValue">—</span>
+          </div>
+          <div class="bmi-bar-track">
+            <div class="bmi-bar-fill" id="bmiBar" style="width:0%"></div>
+          </div>
+          <div class="bmi-range" id="bmiRange">—</div>
+        </div>
+
+        <!-- 穿衣建议 -->
+        <div class="suggestion" id="suggestion"></div>
+
+        <!-- 保存提示 -->
+        <div class="save-toast" id="saveToast">
+          ✓ 已保存到本地记录
+        </div>
+
+      </div>
+    </div>
+
+  </div><!-- end main-grid -->
+
+  <!-- ===== 历史记录 ===== -->
+  <div class="history-section">
+    <div class="history-header">
+      <div class="history-title">历史记录</div>
+      <button class="clear-btn" onclick="clearHistory()">清除记录</button>
+    </div>
+    <div class="history-list" id="historyList">
+      <div class="no-history">暂无记录</div>
+    </div>
+  </div>
+
+</div><!-- end wrapper -->
+
+
+<script>
+// ============================================================
+// 这里是 JavaScript（前端逻辑）
+// 作用：处理用户交互、计算尺码、存储数据
+// ============================================================
+
+// ---- 全局变量 ----
+let selectedGender = 'female';   // 当前选择的性别
+let history = [];                // 历史记录数组
+
+// ---- 页面加载完成后执行 ----
+document.addEventListener('DOMContentLoaded', function() {
+  loadHistory();   // 读取之前保存的历史记录
+});
+
+// ---- 性别按钮点击 ----
+document.querySelectorAll('.gender-btn').forEach(btn => {
+  btn.addEventListener('click', function() {
+    // 移除所有按钮的 active 状态
+    document.querySelectorAll('.gender-btn').forEach(b => b.classList.remove('active'));
+    // 给点击的按钮加 active
+    this.classList.add('active');
+    // 保存选择的性别
+    selectedGender = this.dataset.gender;
+    document.getElementById('gender').value = selectedGender;
+  });
+});
+
+// ---- 表单提交（点击计算按钮时触发） ----
+document.getElementById('sizeForm').addEventListener('submit', function(e) {
+  e.preventDefault();  // 阻止页面刷新
+
+  // 读取用户输入的数值
+  const height = parseFloat(document.getElementById('height').value);
+  const weight = parseFloat(document.getElementById('weight').value);
+  const bust   = parseFloat(document.getElementById('bust').value);
+  const waist  = parseFloat(document.getElementById('waist').value);
+  const hips   = parseFloat(document.getElementById('hips').value);
+
+  // 验证：检查是否所有字段都填写了
+  if (!height || !weight || !bust || !waist || !hips) {
+    document.getElementById('errorMsg').classList.add('show');
+    return;
+  }
+  document.getElementById('errorMsg').classList.remove('show');
+
+  // 计算尺码
+  const result = calculateSize(selectedGender, height, weight, bust, waist, hips);
+
+  // 显示结果
+  showResult(result, { height, weight, bust, waist, hips });
+
+  // 保存到历史记录
+  saveToHistory(result, { height, weight, bust, waist, hips });
+});
+
+
+// ============================================================
+// 尺码计算函数
+// 这就是"业务逻辑"：根据身材数据计算出推荐尺码
+// ============================================================
+function calculateSize(gender, height, weight, bust, waist, hips) {
+
+  let topSize, bottomSize;
+
+  if (gender === 'female') {
+    // 女装上装（根据胸围）
+    if      (bust < 80) topSize = 'XS';
+    else if (bust < 85) topSize = 'S';
+    else if (bust < 90) topSize = 'M';
+    else if (bust < 95) topSize = 'L';
+    else if (bust < 100) topSize = 'XL';
+    else                 topSize = 'XXL';
+
+    // 女装下装（根据腰围）
+    if      (waist < 60) bottomSize = 'XS';
+    else if (waist < 65) bottomSize = 'S';
+    else if (waist < 70) bottomSize = 'M';
+    else if (waist < 75) bottomSize = 'L';
+    else if (waist < 80) bottomSize = 'XL';
+    else                 bottomSize = 'XXL';
+
+  } else {
+    // 男装上装（根据胸围）
+    if      (bust < 88) topSize = 'S';
+    else if (bust < 92) topSize = 'M';
+    else if (bust < 96) topSize = 'L';
+    else if (bust < 100) topSize = 'XL';
+    else                 topSize = 'XXL';
+
+    // 男装下装（根据腰围）
+    if      (waist < 72) bottomSize = 'S';
+    else if (waist < 76) bottomSize = 'M';
+    else if (waist < 80) bottomSize = 'L';
+    else if (waist < 85) bottomSize = 'XL';
+    else                 bottomSize = 'XXL';
+  }
+
+  // 计算 BMI = 体重(kg) / 身高(m)²
+  const bmi = weight / ((height / 100) ** 2);
+
+  // 根据 BMI 给出体型分类
+  let bmiCategory, bmiColor;
+  if      (bmi < 18.5) { bmiCategory = '偏瘦';   bmiColor = '#5c9ede'; }
+  else if (bmi < 24)   { bmiCategory = '正常';   bmiColor = '#4caf82'; }
+  else if (bmi < 28)   { bmiCategory = '偏胖';   bmiColor = '#f0a04c'; }
+  else                 { bmiCategory = '肥胖';   bmiColor = '#ff6b6b'; }
+
+  // 穿衣建议
+  const suggestions = {
+    female: {
+      XS:  '您的身材纤细，适合合身款式，避免过于宽松的衣物，可以大胆尝试紧身和修身设计。',
+      S:   '身材匀称，各种款式都适合。推荐高腰设计拉长腿部比例，A字裙效果很好。',
+      M:   '标准身材，版型选择最广。建议尝试腰部收腰的设计，展现曲线美。',
+      L:   '丰满有致，推荐V领设计拉长颈部，深色系修饰，避免过于宽松的上装。',
+      XL:  '建议选择有弹力的面料，直筒裤和A字裙都是很好的选择，避免紧身设计。',
+      XXL: '推荐宽松舒适的版型，深色单色系搭配，高腰设计可以改善比例。'
+    },
+    male: {
+      S:   '身形偏瘦，可以选择多层穿搭增加厚实感，宽松版型和格纹都是不错的选择。',
+      M:   '标准身材，任何款式都适合，休闲和商务风格都能很好驾驭。',
+      L:   '体格健壮，推荐修身T恤展现线条，避免过于宽松导致臃肿感。',
+      XL:  '建议选择深色系和竖条纹，修身版型，衬衫不要塞进裤子效果更佳。',
+      XXL: '宽松舒适为主，深色系搭配，避免紧身和横条纹，外套可以很好修饰体型。'
+    }
+  };
+
+  const suggestion = suggestions[gender][topSize] || '根据您的身材，建议选择合身舒适的款式。';
+
+  return { topSize, bottomSize, bmi, bmiCategory, bmiColor, suggestion, gender };
+}
+
+
+// ============================================================
+// 显示结果函数
+// 把计算结果展示到页面上
+// ============================================================
+function showResult(result, data) {
+
+  // 隐藏空状态，显示结果
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('resultContent').classList.add('show');
+
+  // 显示尺码
+  document.getElementById('topSize').textContent    = result.topSize;
+  document.getElementById('bottomSize').textContent = result.bottomSize;
+
+  // 显示身材数据列表
+  const genderText = result.gender === 'female' ? '女' : '男';
+  document.getElementById('infoList').innerHTML = `
+    <div class="info-row">
+      <span class="key">性别</span>
+      <span class="val">${genderText}</span>
+    </div>
+    <div class="info-row">
+      <span class="key">身高</span>
+      <span class="val">${data.height} cm</span>
+    </div>
+    <div class="info-row">
+      <span class="key">体重</span>
+      <span class="val">${data.weight} kg</span>
+    </div>
+    <div class="info-row">
+      <span class="key">三围</span>
+      <span class="val">${data.bust} / ${data.waist} / ${data.hips} cm</span>
+    </div>
+  `;
+
+  // 显示 BMI 进度条
+  const bmiPercent = Math.min(Math.max((result.bmi - 15) / (35 - 15) * 100, 5), 95);
+  document.getElementById('bmiValue').textContent = result.bmi.toFixed(1);
+  document.getElementById('bmiValue').style.color = result.bmiColor;
+  document.getElementById('bmiBar').style.width   = bmiPercent + '%';
+  document.getElementById('bmiBar').style.background = result.bmiColor;
+  document.getElementById('bmiRange').textContent = `体型分类：${result.bmiCategory}`;
+
+  // 显示建议
+  document.getElementById('suggestion').textContent = result.suggestion;
+
+  // 显示保存提示
+  const toast = document.getElementById('saveToast');
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2500);
+}
+
+
+// ============================================================
+// 历史记录功能
+// 使用 localStorage 把数据保存到浏览器本地
+// ============================================================
+
+// 保存一条记录
+function saveToHistory(result, data) {
+  const record = {
+    id:        Date.now(),  // 用时间戳作为唯一ID
+    gender:    result.gender === 'female' ? '女' : '男',
+    height:    data.height,
+    weight:    data.weight,
+    bust:      data.bust,
+    waist:     data.waist,
+    hips:      data.hips,
+    topSize:   result.topSize,
+    bottomSize:result.bottomSize,
+    bmi:       result.bmi.toFixed(1),
+    time:      new Date().toLocaleString('zh-CN', {
+                 month: '2-digit', day: '2-digit',
+                 hour: '2-digit', minute: '2-digit'
+               })
+  };
+
+  // 读取已有历史，添加新记录，只保留最近5条
+  const existing = JSON.parse(localStorage.getItem('sizeHistory') || '[]');
+  existing.unshift(record);
+  const trimmed = existing.slice(0, 5);
+  localStorage.setItem('sizeHistory', JSON.stringify(trimmed));
+
+  // 刷新显示
+  renderHistory(trimmed);
+}
+
+// 读取并显示历史记录
+function loadHistory() {
+  const data = JSON.parse(localStorage.getItem('sizeHistory') || '[]');
+  renderHistory(data);
+}
+
+// 渲染历史列表到页面
+function renderHistory(records) {
+  const list = document.getElementById('historyList');
+
+  if (records.length === 0) {
+    list.innerHTML = '<div class="no-history">暂无记录</div>';
+    return;
+  }
+
+  list.innerHTML = records.map(r => `
+    <div class="history-item">
+      <div class="history-left">
+        <span class="history-name">${r.gender} · ${r.height}cm · ${r.weight}kg</span>
+        <span class="history-detail">三围 ${r.bust}/${r.waist}/${r.hips} · BMI ${r.bmi}</span>
+      </div>
+      <div class="history-right">
+        <span class="history-size">${r.topSize} / ${r.bottomSize}</span>
+        <span class="history-time">${r.time}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+// 清除所有历史记录
+function clearHistory() {
+  localStorage.removeItem('sizeHistory');
+  renderHistory([]);
+}
+</script>
+
+</body>
+</html>
